@@ -79,3 +79,15 @@ export function parkingVsTransit(hours: number, hourlyRate: number, dailyMax: nu
   const transit = travelers * fareOneWay * 2;
   return { parking, drive, transit, difference: transit - drive };
 }
+
+export type TierTable = { bounds: [number, number]; energyRates: [number, number, number]; baseFees: [number, number, number] };
+
+/** 누진 구간별 전력량요금과, 전체 사용량이 속한 구간의 기본요금만 계산한다(기후환경·연료비조정요금, 부가세, 기금 제외). */
+export function tieredElectricity(usage: number, { bounds: [b1, b2], energyRates: [r1, r2, r3], baseFees }: TierTable) {
+  const values = [usage, b1, b2, r1, r2, r3, ...baseFees];
+  if (!values.every(Number.isFinite) || usage < 0 || values.slice(1).some((n) => n < 0) || b1 <= 0 || b2 <= b1) return null;
+  const energy = r1 * Math.min(usage, b1) + r2 * Math.min(Math.max(usage - b1, 0), b2 - b1) + r3 * Math.max(usage - b2, 0);
+  const tier = usage <= b1 ? 0 : usage <= b2 ? 1 : 2;
+  const toNextTier = tier === 2 ? null : (tier === 0 ? b1 : b2) - usage;
+  return { energy, baseFee: baseFees[tier], total: energy + baseFees[tier], tier: tier + 1, toNextTier };
+}

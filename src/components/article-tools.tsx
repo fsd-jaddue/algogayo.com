@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { annualPlanCost, overseasCardCost, parkingVsTransit, passportValidity, switchingCost, unitCost } from "@/lib/calculations";
+import { annualPlanCost, overseasCardCost, parkingVsTransit, passportValidity, switchingCost, tieredElectricity, unitCost } from "@/lib/calculations";
 
 const money = (n: number) => new Intl.NumberFormat("ko-KR", { maximumFractionDigits: 2 }).format(n);
 
@@ -149,6 +149,33 @@ export function AirportParkingCalculator() {
     <form onSubmit={calculate}><div className="tool-fields">{labels.map((label, i) => <label key={label}>{label}<input type="number" required inputMode="decimal" min={i === 0 ? 0.1 : i === 4 ? 1 : 0} max={i === 0 ? 2000 : i === 4 ? 20 : 10000000} step={i === 0 ? "any" : "1"} value={values[i]} onChange={(e) => { setValues(values.map((v, j) => j === i ? e.target.value : v)); setResult(null); }} /></label>)}</div><button className="button button--primary" type="submit">비용 비교</button></form>
     <div className="tool-result" role="status">{result ?? "본문 예시(4박 5일 약 100시간, 2명)를 넣어두었습니다."}</div>
     <p className="tool-note">입력값은 서버로 보내거나 저장하지 않습니다. 경차·친환경차 감면, 예약 주차, 주차 대행 요금과 집에서 정류장까지 가는 비용은 포함하지 않습니다.</p>
+  </section>;
+}
+
+export function ElectricityTierCalculator() {
+  const [season, setSeason] = useState("other");
+  const [values, setValues] = useState(["300", "120", "214.6", "307.3", "910", "1600", "7300"]);
+  const [result, setResult] = useState<string | null>(null);
+  const bounds: [number, number] = season === "summer" ? [300, 450] : [200, 400];
+  function calculate(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const [usage, r1, r2, r3, f1, f2, f3] = values.map(Number);
+    const bill = tieredElectricity(usage, { bounds, energyRates: [r1, r2, r3], baseFees: [f1, f2, f3] });
+    if (!bill) { setResult("사용량과 요금을 0 이상의 숫자로 입력해주세요."); return; }
+    const next = bill.toNextTier === null ? "이미 가장 높은 3구간입니다." : bill.toNextTier === 0 ? `지금 사용량이 ${bill.tier}구간의 끝입니다. 1kWh만 더 써도 ${bill.tier + 1}구간 기본요금이 적용됩니다.` : `${bill.tier}구간 상한까지 ${money(bill.toNextTier)}kWh 남았고, 그보다 더 쓰면 ${bill.tier + 1}구간 기본요금이 적용됩니다.`;
+    setResult(`${usage}kWh는 ${bill.tier}구간입니다. 전력량요금 약 ${money(Math.round(bill.energy))}원과 기본요금 ${money(bill.baseFee)}원을 합하면 약 ${money(Math.round(bill.total))}원입니다. ${next}`);
+  }
+  const labels = ["한 달 사용량 (kWh)", "1구간 단가 (원/kWh)", "2구간 단가 (원/kWh)", "3구간 단가 (원/kWh)", "1구간 기본요금 (원)", "2구간 기본요금 (원)", "3구간 기본요금 (원)"];
+  return <section className="article-tool" aria-labelledby="electricity-calculator-title">
+    <p className="kicker">내 고지서로 따져보기</p><h2 id="electricity-calculator-title">주택용 전기 누진 구간 계산기</h2>
+    <p>기본값은 한전 전기공급약관 별표(2025년 1월 1일 적용)의 주택용 저압 요금입니다. 최신 단가는 한전 요금표에서 확인해 바꿔 넣으세요. 기후환경요금, 연료비조정요금, 부가가치세, 전력산업기반기금은 포함하지 않습니다.</p>
+    <form onSubmit={calculate}>
+      <label className="tool-unit">계절<select value={season} onChange={(e) => { setSeason(e.target.value); setResult(null); }}><option value="other">기타 계절 (200·400kWh 기준)</option><option value="summer">하계 7~8월 (300·450kWh 기준)</option></select></label>
+      <div className="tool-fields">{labels.map((label, i) => <label key={label}>{label}<input type="number" required inputMode="decimal" min={0} max={i === 0 ? 100000 : 1000000} step="any" value={values[i]} onChange={(e) => { setValues(values.map((v, j) => j === i ? e.target.value : v)); setResult(null); }} /></label>)}</div>
+      <button className="button button--primary" type="submit">요금 계산</button>
+    </form>
+    <div className="tool-result" role="status">{result ?? "본문 예시(기타 계절 300kWh)를 넣어두었습니다."}</div>
+    <p className="tool-note">입력값은 서버로 보내거나 저장하지 않습니다. 실제 청구액은 다른 요금 항목과 할인, 검침 기간에 따라 달라집니다.</p>
   </section>;
 }
 

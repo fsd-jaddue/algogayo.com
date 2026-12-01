@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { annualPlanCost, overseasCardCost, parkingVsTransit, passportValidity, unitCost, switchingCost } from "../src/lib/calculations.ts";
+import { annualPlanCost, overseasCardCost, parkingVsTransit, passportValidity, tieredElectricity, unitCost, switchingCost } from "../src/lib/calculations.ts";
 
 assert.equal(unitCost({ price: 10900, quantity: 1000, usedPercent: 80 }), 13.625);
 assert.equal(unitCost({ price: 0, quantity: 100, usedPercent: 100 }), 0);
@@ -45,4 +45,14 @@ assert.equal(parkingVsTransit(3.2, 1000, 9000, 0, 1, 0).parking, 4000);
 assert.equal(parkingVsTransit(30, 2400, 24000, 0, 1, 0).parking, 38400);
 assert.equal(parkingVsTransit(100, 1000, 9000, 30000, 4, 17000).difference, 66000);
 for (const args of [[0, 1000, 9000, 0, 1, 0], [10, -1, 9000, 0, 1, 0], [10, 1000, 9000, 0, 0, 0], [10, 1000, 9000, 0, 1.5, 0], [NaN, 1000, 9000, 0, 1, 0]]) assert.equal(parkingVsTransit(...args), null);
-console.log("Calculation checks passed: waste, zero/invalid input, switching costs, recovery periods, annual plans, overseas card fees, passport validity and airport parking.");
+const other = { bounds: [200, 400], energyRates: [120, 214.6, 307.3], baseFees: [910, 1600, 7300] };
+const summer = { bounds: [300, 450], energyRates: [120, 214.6, 307.3], baseFees: [910, 1600, 7300] };
+const near = (a, b) => Math.abs(a - b) < 1e-6;
+let e = tieredElectricity(300, other); assert.ok(near(e.energy, 45460)); assert.equal(e.baseFee, 1600); assert.equal(e.tier, 2); assert.equal(e.toNextTier, 100);
+e = tieredElectricity(300, summer); assert.ok(near(e.total, 36910)); assert.equal(e.tier, 1); assert.equal(e.toNextTier, 0);
+e = tieredElectricity(450, other); assert.ok(near(e.total, 89585)); assert.equal(e.tier, 3); assert.equal(e.toNextTier, null);
+e = tieredElectricity(450, summer); assert.ok(near(e.total, 69790));
+e = tieredElectricity(200, other); assert.ok(near(e.total, 24910)); assert.equal(e.tier, 1);
+assert.equal(tieredElectricity(0, other).total, 910);
+for (const args of [[-1, other], [100, { ...other, bounds: [400, 200] }], [NaN, other], [100, { ...other, energyRates: [-1, 1, 1] }]]) assert.equal(tieredElectricity(...args), null);
+console.log("Calculation checks passed: waste, zero/invalid input, switching costs, recovery periods, annual plans, overseas card fees, passport validity, airport parking and tiered electricity.");
